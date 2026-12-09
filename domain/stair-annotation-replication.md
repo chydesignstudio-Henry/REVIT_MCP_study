@@ -2,8 +2,8 @@
 name: stair-annotation-replication
 description: "樓梯剖面標註複製 SOP：讀出一張已標註的樓梯剖面其尺寸標註量的是哪些參考，再到另一張視圖／另一層重建同樣的尺寸標註與踏板編號，支援樓梯在連結模型的情況。當使用者提到樓梯剖面標註、樓梯尺寸標註、踏板編號、梯跑、連結模型樓梯、依參考建尺寸、get_view_dimension_references、get_linked_stairs、get_element_faces_in_view、create_dimensions_from_references、create_stair_tread_numbers 時觸發。"
 metadata:
-  version: "0.1"
-  updated: "2026-12-08"
+  version: "0.5"
+  updated: "2026-12-09"
   created: "2026-12-08"
   contributors:
     - "@jw1210（原始實作，fork 收編）"
@@ -23,7 +23,7 @@ metadata:
 
 把一張「已經標好的」樓梯剖面（例如 2F）上的尺寸標註與踏板編號，照樣重建到另一張剖面（例如 3F）。難點是：尺寸標註黏在**樓梯的面**上，樓梯又常在**連結模型**裡，所以標註不能直接複製——複製過去量到的還是原本那座樓梯（依據：`StairAnnotations.cs:20–24` 註解）。本流程分成「讀原標註 → 找新樓梯與它的面 → 用指定的參考重建」。
 
-> **驗證狀態**：本組工具由貢獻者 @jw1210 的 fork 收編；作者在自己的模型上測試過，維護者**尚未在 live Revit 驗證**。首次使用請在測試模型（不存檔）上先做一張。下文凡是「實測」兩字，指的是**程式碼註解或工具說明引用作者的實測**，不是維護者的實測。
+> **驗證狀態**：本組工具由貢獻者 @jw1210 的 fork 收編；作者在自己的模型上測試過，維護者已於 2026-12-09 在 Revit 2025 以單一範例模型實測讀取、依參考建立標註（含軸線）與踏階編號，紀錄見文末；連結模型中的樓梯、樓層（Level）參考與其他 Revit 版本未測。首次使用仍請在測試模型（不存檔）上先做一張。下文凡是「實測」兩字，指的是**程式碼註解或工具說明引用作者的實測**，不是維護者的實測。
 
 ---
 
@@ -45,7 +45,7 @@ metadata:
 
 輸入 `viewId`，另有分頁參數：`limit`（預設 20，0＝不限，負數報錯）、`offset`（預設 0）、`dimensionIds`（只取指定標註）、`summaryOnly`（true＝每個標註只回 id、類型名、`segmentCount`、`totalValueMm`、`referenceCount`、`referencedElements`〔元件 id／類別／是否連結〕，不含幾何與 stable，編號系統省略參數清單）。回應一律有 `dimensionCount`（總數）、`returnedCount`、`offset`、`truncated`，被截斷時有 `nextOffset`。**行為變更**：舊版一次回全部（93 個標註約 28 萬字元會被客戶端截斷），現在預設只回前 20 個；**先用 `summaryOnly:true` 看全貌，再用 `dimensionIds` 或翻頁（`offset=nextOffset`）取需要的完整內容**。完整模式每個標註的內容未刪減。回傳：
 - `frame`（right／up 向量與 `viewPlaneWMm`）、`crop`（裁剪框在 u/v/w 的範圍；裁剪未啟用為 null）。
-- `dimensions`：視圖中屬於該視圖的每個尺寸標註——id、標註類型、`shape`、標註線（`origin` 與 `direction`，視圖座標）、`segments`（各段 `value` mm、`valueString`、`origin`、`textPosition`、`leaderEnd`、覆寫文字、前後綴）、`references`。
+- `dimensions`：視圖中屬於該視圖的每個尺寸標註——id、標註類型、`shape`、標註線 `line`（`origin`；`direction`〔舊欄位 `u/v/w` 加上視圖平面單位向量 `du/dv`〕；`orientation`＝`alongU`／`alongV`／`oblique`；`positionAxis`＝沿 U 的線為 `v`、沿 V 的線為 `u`、斜向為 null；`positionMm`＝線的位置座標，**只有垂直於線方向的座標有意義**，沿線方向的座標任意；`summaryOnly` 模式也回 `line`）、`segments`（各段 `value` mm、`valueString`、`origin`、`textPosition`、`leaderEnd`、覆寫文字、前後綴）、`references`。
 - 每個 `reference`：`stable`（參考字串）、`linked`、`linkInstanceId`、`elementId`、`category`、`className`、`name`、`typeName`、`levelName`、`stairsId`（所屬樓梯）、`refType`、`geometry`（`kind` 為 Level／Grid／PlanarFace／Face／Edge／Curve／ReferencePlane；PlanarFace 含 `axis`（U／V／W／other）、`normal`、`u` 或 `v`、`posAlongDim`、`extent`）。
 - `numberSystems`：視圖中的踏板／豎板編號——id、類型、掛在哪個梯跑（`numberedElementId`、`linkInstanceId`、`runRisers`）、參考位置 `referenceOption`（Center／Left／Right／LeftQuarter／RightQuarter，靠比對梯跑五種參考推得，比不到則為 null：`:363–388`）、顯示規則、對齊、方向、偏移，以及全部參數（名稱、型別、唯讀、值）。
 
@@ -61,7 +61,7 @@ metadata:
 
 ### 3.3 `get_element_faces_in_view`（只讀）
 
-輸入 `viewId`、`elementId`（連結模型時填連結模型裡的 ID）、`linkInstanceId`（選填）、`axis`（U／V／other，選填）、`withinCrop`（預設 true）、`includeEdges`（預設 false）。回傳（`:561–690`）：
+輸入 `viewId`、`elementId`（連結模型時填連結模型裡的 ID）、`linkInstanceId`（選填）、`axis`（U／V／other，選填）、`withinCrop`（預設 true）、`includeEdges`（預設 false），以及回應大小控制 `limit`（預設 50，0＝不限，負數報錯）、`offset`（預設 0）、`summaryOnly`（true＝只回 `countsByAxis` 與 `diagnostics`，不含逐面內容）。**行為變更（2026-12-09）**：舊版一次回全部面（單座樓梯 55–84 KB），現預設只回前 50 個；一律回 `faceCount`（真實總數）、`returnedCount`、`truncated`，被截斷時有 `nextOffset`。Grid／Level 的 datum 以元件參考 `new Reference(元件)` 的 `stable` 為主、另附 `curveStable`／`planeStable`。回傳（`:561–690`）：
 - 元件在視圖裡「看起來是一條線」的**平面**（`PlanarFace` 且法向與視線方向近乎垂直，`|n·視線| ≤ 0.01`，`:624`）：`axis`（U＝法向沿視圖左右、在圖上是直立線；V＝法向沿上下、在圖上是水平線）、`pos`（mm）、`normal`、`extent`、`areaM2`、`stable`；依 axis、pos 排序。
 - 沒有 Reference 的面不列，數量記在 `skippedNoReference`（`:629`）。
 - `diagnostics`：`geometryObjects`、`solidsFound`、`emptySolids`、`geometryInstances`、`facesExamined`、`skippedNonPlanar`、`skippedByOrientation`、`skippedByAxisFilter`、`skippedOutsideCrop`、`skippedNoReference`、`cropApplied`——結果為 0 個面時據此判斷原因。
@@ -72,12 +72,19 @@ metadata:
 
 ### 3.4 `create_dimensions_from_references`（修改模型）
 
-輸入 `viewId`、`dimensions[]`；每項 `references`（≥2 個 stable，依標註方向排序）、`line`（`u1,v1,u2,v2`）、`typeId`（選填）、`textPositions`（選填，每段 `{u,v}` 或 null）。行為（`:696–818`）：
+輸入 `viewId`、`dimensions[]`；每項 `references`（≥2 個 stable，依標註方向排序）、`line`（四種寫法擇一：`u1,v1,u2,v2` 舊式兩點；`origin{u,v}`＋`direction{du,dv}`；`through{u,v}` 單點；`positionAxis`＋`positionMm`）、`typeId`（選填）、`textPositions`（選填，每段 `{u,v}` 或 null）。行為（`:696–818`）：
 - **整批包成一個復原步驟**（TransactionGroup `Assimilate`）；每個標註最多兩個 Transaction（建立，`:742`；若有 `textPositions` 再一個調整文字，`:766`）；某一項失敗只影響該項（`success:false`＋`error`），其他照常。
 - `references` 少於 2 個、缺 `line`、`textPositions` 非 null 項目缺 u 或 v → 在**建立前**就失敗（`:714–735`）。
 - `typeId` 找不到對應的標註類型時**不報錯**，改用預設類型（`:738–739`）。
 - Revit 回傳空值或標註建立後被刪除→該項失敗（「參考可能不平行或不在此視圖」「參考無效」，`:746、:749`）。
-- 回傳每項：`id`、`valuesMm`（量到的數值）、`visibleInView`、`textWarnings`。
+- 回傳每項：`id`、`valuesMm`（量到的數值）、`visibleInView`、`createdLine`（實際建出的標註線起訖，視圖座標 mm）、`lineOffsetMm`（建出的線與要求 `line` 的垂直距離）、`textWarnings`。
+- `visibleInView` 為 true 須同時滿足：標註在該視圖的元素集合內、且標註線與視圖**啟用中的裁剪範圍**在 u/v 上重疊（容許 1 mm；裁剪未啟用則不檢查）。落在裁剪範圍外時為 false 並附警告。`lineOffsetMm` > 1 mm 也會附警告。
+- **標註線的方向由參考推得，呼叫端只需給位置**：標註線必須垂直於被標註的參考面（面＝法向投影到視圖平面；Grid／邊／參考平面＝垂直於它在視圖中的方向；Level＝垂直方向；端視成一點的參考沒有方向，兩個都是點時取兩點連線）。呼叫端給了方向、但與推得方向差 > 1° 時，工具自動改用推得方向並在 `textWarnings` 警告（「標註線方向必須垂直於被標註的參考面；收到的方向為 …，應為 …」）。`positionAxis`＋`positionMm`：沿 U 的線用 `v`、沿 V 的線用 `u`；軸不符或線為斜向時直接報錯。
+- **移動或重建標註線時，改 `positionMm`（`positionAxis` 指定的那個座標）**；沿線方向的座標沒有意義（`get_view_dimension_references` 回的 `line.origin` 在線上的位置是任意的）。
+- 讀回：`createdLine`（與 `get_view_dimension_references` 的 `line` 同一形狀）、`lineOffsetMm`（建出的線與採用的線的垂直距離）；讀不到或無法比較時這兩欄是原因字串而非 null。`requestedLine` 為實際採用的線；`datumReferenceSource` 為基準（Grid／Level）參考的取得方式（`stable`／`gridCurve`／`viewSpecificCurve`，無基準為 null）。
+- `references` 解析：每個字串各自還原，失敗時錯誤訊息指出是 `references[i]` 與原因。`NewDimension` 被 Revit 拒絕（例如 "Invalid number of references."）時，錯誤訊息附逐項診斷（元件 id、類別、是否連結、是否 Grid／Level）；若其中有 Grid／Level，會改用 `Grid.Curve.Reference`／`Level.GetPlaneReference()` 重試一次。
+- 為何先前 `createdLine`／`lineOffsetMm` 為 null：`dim.Curve` 是**無界**線，對無界線呼叫 `GetEndPoint` 會丟例外，被 try/catch 吞掉；現改讀 `Origin`／`Direction`。
+- 座標轉換：`FromUV` 與讀取端 `U()`／`V()` 在視圖座標系（右、上、視線三軸正交）下互為反運算；因此「要求的 u/v」與「讀回的線」若相差很遠，不是座標轉換重複套用造成，而是 Revit 對標註線的處理（見 §8）。
 
 ### 3.5 `create_stair_tread_numbers`（修改模型）
 
@@ -137,7 +144,12 @@ metadata:
 
 ## 8. 驗證狀態與待辦
 
-- 作者（@jw1210）在自己的模型上測試過；維護者**未在 live Revit 驗證**。
+- 作者（@jw1210）在自己的模型上測試過。
+- 2026-12-09，Revit 2025，範例模型（第三輪實測）：含軸線的參考現在可以建立標註，四個案例皆成功且 `datumReferenceSource` 都是 `elementReference`——牆面對軸線（53112.8 mm，與原標註相同）、五個參考含一條軸線（4 段、總值 53112.8 mm，`createdReferenceCount` 5，無【參考遺失】）、以 `get_element_faces_in_view` 的 `datum.stable` 取得的軸線參考、兩條平行軸線之間（8839.2 mm，與 `get_all_grids` 座標算出的間距相同）；要求的 `positionMm` 與實際位置偏移皆為 0。樓層（Level）參考與連結模型中的軸線未測。
+- 2026-12-09，Revit 2025，範例模型（第二輪實測）：參考互相平行的面時，重建的標註落在要求的 `positionMm`（偏移 0），給錯的方向被自動修正並有警告；`createdLine`／`lineOffsetMm`／`visibleInView` 皆有值且與事實一致。先前回報的「32 m 誤差」來自測試用的來源標註本身（兩個參考不平行），不是座標轉換錯誤；**參考不平行的標註，線的位置由 Revit 決定，無法預測**。基準（Grid）參考在該版本失敗：兩個參考（牆面＋Grid）被 Revit 拒絕（"Invalid number of references."），五個參考含同一 Grid 時標註建出但**默默少了 Grid 那個參考**（4 段變 3 段）。已改為優先用元件參考 `new Reference(grid／level)`、保留其他取得方式為備援，並在參考數少於要求時回「參考遺失」警告（`requestedReferenceCount`／`createdReferenceCount`）；`get_element_faces_in_view` 的 Grid／Level datum 現在 `stable` 為元件參考（給本工具用）、另附 `curveStable`／`planeStable`。以上修正尚未在 live Revit 重測。
+- 2026-12-09，Revit 2025，範例模型：重建的標註兩次量到的數值都正確（13522.8 mm、346.1 mm），但先前的介面只回標註線的 origin，沒有方向與位置座標軸，無法分辨該改 u 還是 v（改沿線方向的座標不會移動線）；`createdLine`／`lineOffsetMm` 當時為 null，`visibleInView` 對落在裁剪範圍外約 28 m 的標註仍為 true；牆面到軸線（Grid）的標註當時仍失敗（Revit 回 "Invalid number of references."，兩個參考型態皆為 REFERENCE_TYPE_SURFACE）。以上為本節後述程式修正（方向由參考推得、位置座標軸、`createdLine` 改讀 Origin／Direction、以標註自身幾何判斷裁剪、基準參考多路徑重試）前的狀態，修正尚未在 live Revit 重測。
+- 2026-12-09，Revit 2025，Autodesk 範例模型的實機測試：`create_stair_tread_numbers` 為一個梯跑建出編號；`create_dimensions_from_references` 重現了量到的數值，但**標註線位置錯置**（要求的線與建出的線相差約 32 m、落在裁剪範圍外，`visibleInView` 卻回 true）；以「牆面到命名軸線」的兩個原始 `stable` 重建時 Revit 回 "Invalid number of references."。
+- 對上述兩點的程式修正（尚未在 live Revit 重測）：`visibleInView` 改為納入裁剪範圍檢查並附警告；回傳 `createdLine`／`lineOffsetMm` 讓位置偏差可見；參考解析失敗與 Revit 拒絕時回具體診斷，Grid／Level 以原生參考重試。位置偏差的**根因未能單靠程式碼確定**：座標轉換本身是正確的反運算，且讀回端用的是標註線（有界線）的起點，標註線沿量測方向的範圍由參考決定、不由要求的線決定；需 live Revit 對照 `createdLine` 與參考實際位置才能釐清。
 - 待查證：非鉛直剖面時 `v` 是否仍等於高程；將來源 `stable` 直接用於目標視圖時 Revit 的實際反應；多層樓梯（`multistoryStairsId`）情境下的行為。
 - 待有實機環境時，以一座測試樓梯走完 Step 0–7，再提升本文版本號。
 

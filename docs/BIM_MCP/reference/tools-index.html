@@ -169,7 +169,7 @@
         <div class="tool-module">base-tools</div>
       </div>
       <div>
-        <div class="tool-desc">自動排版出圖：在 set_layout_boundary 設定的範圍內，將指定剖面/視圖以二維裝箱 (MaxRects) 塞入圖紙並自動放置視埠、換頁建立新圖紙。規則：跨圖紙依剖面編號『號段連續』(第一張 1–N、第二張 N+1–M…不跳號)，同一張圖紙內部放寬排列以最大化空間利用率；最後一張填充率過低時自動做末尾平衡。需先呼叫 set_layout_boundary。</div>
+        <div class="tool-desc">自動排版出圖：在 set_layout_boundary 設定的範圍內，將指定剖面/視圖以二維裝箱 (MaxRects) 塞入圖紙並自動放置視埠、換頁建立新圖紙。規則：跨圖紙依剖面編號『號段連續』(第一張 1–N、第二張 N+1–M…不跳號)，同一張圖紙內部放寬排列以最大化空間利用率；最後一張填充率過低時自動做末尾平衡。需先呼叫 set_layout_boundary。第一張目標圖紙（來源圖紙）上與邊界相交的既有視埠（視埠框∪標題框）視為已佔用空間，新視圖不會與之重疊，剩餘空間放不下的視圖改放新圖紙；回傳 ExistingViewportsOnSheet 為被視為已佔用的既有視埠數。新圖紙圖號延續來源圖號尾端整數（無則附加 -1，並跳過專案中已存在的圖號），名稱以同一規則遞增；CreatedSheets 每項格式為「圖號 — 名稱 [新增圖紙／現有圖紙]」。</div>
       </div>
     </div>
     <div class="tool-card" id="close_document" data-tool="close_document" data-search-item data-effect="write" data-search-in="A">
@@ -459,7 +459,7 @@
         <div class="tool-module">base-tools</div>
       </div>
       <div>
-        <div class="tool-desc">設定自動排版的可用範圍：讀取『目前圖紙 (Sheet) 視圖上被選取的細部線 (Detail Lines)』所圍出的矩形範圍並快取，作為後續 auto_layout_sheets 的裝箱邊界。使用前提：使用者需先切換到圖紙視圖、用細部線畫出範圍並選取。圖框 (Titleblock) 會自動沿用此圖紙。</div>
+        <div class="tool-desc">設定自動排版的可用範圍：讀取『目前圖紙 (Sheet) 視圖上被選取的細部線 (Detail Lines)』所圍出的矩形範圍並快取，作為後續 auto_layout_sheets 的裝箱邊界。使用前提：使用者需先切換到圖紙視圖、用細部線畫出範圍並選取。圖框 (Titleblock) 會自動沿用此圖紙。回傳邊界在圖紙座標的 MinXMm/MinYMm/MaxXMm/MaxYMm、寬高，以及所屬圖紙的 SheetId/SheetNumber/SheetName。</div>
       </div>
     </div>
     <div class="tool-card" id="set_project_units" data-tool="set_project_units" data-search-item data-effect="write" data-search-in="A">
@@ -786,7 +786,7 @@
         <div class="tool-module">dwg-beam-tools</div>
       </div>
       <div>
-        <div class="tool-desc">掃描目前 Revit 平面視圖中所有 CAD 匯入/連結的圖層名稱，回傳圖層清單並自動推薦可能包含樑、標註文字的圖層。使用前請確認 Revit 已開啟平面視圖且已匯入 CAD 檔案。</div>
+        <div class="tool-desc">掃描目前 Revit 平面視圖中所有 CAD 匯入/連結的圖層名稱，回傳圖層清單並自動推薦可能包含樑、標註文字的圖層；layerDetails 為每個圖層的 lineCount（線段數，與 preview_dwg_beams 的 rawLineCount 同一收集規則：Line 算 1 段、PolyLine 每個非零長相鄰頂點算 1 段），可用來判斷哪一層才是要處理的線。使用前請確認 Revit 已開啟平面視圖且已匯入 CAD 檔案。</div>
       </div>
     </div>
     <div class="tool-card" id="get_dwg_block_instances" data-tool="get_dwg_block_instances" data-search-item data-effect="readonly" data-search-in="B">
@@ -1568,7 +1568,7 @@
         <div class="tool-module">egress-audit-tools</div>
       </div>
       <div>
-        <div class="tool-desc">【未經實機驗證】執行房間避難步行距離法規檢核。自動建立房間避難共用參數、由房間外圈頂點內縮 0.3m 計算至各避難出口門的室內逃生路徑，多出口時自動為每個房間擇定最近出口並僅保留 1 條最不利路徑、寫入合格狀態參數、隨距離檢討自動於 Revit 專案中建立或更新「避難步行距離檢討表」明細表（ViewSchedule，僅存於專案明細表清單、不直接排版至圖紙上）、套用視圖紅綠線型覆寫、中點標籤，並於每個轉折線段（&gt;= 10cm）建立 Revit 原生線性尺寸標註。此工具會修改模型（Transaction）且具破壞性，會刪除：(a) 起點落在目標房間內的所有既有 PathOfTravel（含使用者手繪）；(b) 視圖中中點距舊路徑端點 2 ft 內的任何 Dimension（含手動標註），以及長度約 0.5 ft 且中點距舊路徑端點 0.15 ft 內的詳圖線；(c) 每次執行都刪除並重建明細表「避難步行距離檢討表」，其在所有圖紙上的既有放置一併消失；(d) 計算期間建立的臨時阻斷牆（算完移除）。沒有 dryRun，建議在檔案副本上執行，並先檢查視圖中舊路徑附近是否有手動放置的尺寸標註。【失敗與診斷】若所有房間都失敗，整組 TransactionGroup 會回復（RolledBack: true，模型完全不變，不重建明細表）；部分成功則保留成功的房間。每個失敗房間回傳 ErrorCode（ROOM_NOT_FOUND / ROOM_NOT_ENCLOSED / NO_FLOOR_PLAN / NO_START_POINTS / CREATE_MAPPED_EXCEPTION / CREATE_MAPPED_NULL / CREATE_MAPPED_EMPTY / ALL_PATHS_INVALID / ALL_REJECTED_INTERIOR）、Error 文字，與該房間的 Diagnostics（StartPoints、CreateMapped、InteriorCheck）；頂層 Diagnostics 含 View（視圖、階段、裁剪、樣板、樓層、選視圖分支）、ExitTargets（出口目標點產生分支與所在房間）、Barriers（臨時阻斷牆統計與 Wall.Create 失敗訊息）、PrepTransactionStatus。失敗時先讀 ErrorCode 與 Diagnostics 再決定下一步，不要盲目重試。室內房間查詢一律使用檢核平面視圖的階段（VIEW_PHASE；無則專案最後階段）；房間必須存在於該階段。回傳的 CandidateExits[].CoveredVertices 指「至少有一條通過全程室內檢核的路徑可到達該出口的內縮起點數」（PathOfTravel.CreateMapped 對每個起點×每個出口各算一條路徑，並非只連最近出口），TotalVertices 為內縮後起點總數。maxAllowedMeters 須由使用者確認，不可自行假設；伺服器會拒絕缺少 maxAllowedMeters 的呼叫，且從不依距離推斷法規條款（occupancyCategory 未填時回傳「未指定（須由使用者確認）」）。</div>
+        <div class="tool-desc">【狀態】路徑計算已於 Revit 2025 以單一範例模型實機驗證；法規上限與條文引用的正確性未驗證，不得未經人工複核作為送審依據。執行房間避難步行距離法規檢核。自動建立房間避難共用參數、由房間外圈頂點內縮 0.3m 計算至各避難出口門的室內逃生路徑，多出口時自動為每個房間擇定最近出口並僅保留 1 條最不利路徑、寫入合格狀態參數、隨距離檢討自動於 Revit 專案中建立或更新「避難步行距離檢討表」明細表（ViewSchedule，僅存於專案明細表清單、不直接排版至圖紙上）、套用視圖紅綠線型覆寫、中點標籤，並於每個轉折線段（&gt;= 10cm）建立 Revit 原生線性尺寸標註。此工具會修改模型（Transaction）且具破壞性，會刪除：(a) 先前由本工具建立並標記（標記含房間 ID）、且標記房間為目標房間的 PathOfTravel——在專案所有視圖刪除，連同掛在其上的標籤；未標記的路徑（使用者手繪、範例模型原有、舊版工具建立者）在任何樓層與視圖都不會被刪；僅當 removeUnmarkedPathsInAuditView=true 時，才額外刪除「檢核視圖本身」中起點落在目標房間內的未標記路徑（會刪除使用者在該視圖手繪的路徑）；(b) 視圖中中點距舊路徑端點 2 ft 內的任何 Dimension（含手動標註），以及長度約 0.5 ft 且中點距舊路徑端點 0.15 ft 內的詳圖線；(c) 每次執行都刪除並重建明細表「避難步行距離檢討表」，其在所有圖紙上的既有放置一併消失；(d) 計算期間建立的臨時阻斷牆（算完移除）。其中 (a) 回傳 RemovedPreviousPaths：[{ViewId, ViewName, Count, TagCount}]（只含本工具標記的路徑）、RemovedUnmarkedPathsInAuditView（僅 opt-in 時）、UnmarkedPathsLeftInAuditView（檢核視圖中起點在目標房間、未標記而被保留的路徑數，畫面上可能出現重複路徑）、PathMarkerStorage（本次標記寫入 Comments 或 ExtensibleStorage 的數量）；(b) 的尺寸與詳圖線刪除仍只在檢核視圖內，其他視圖的尺寸與詳圖線不會被刪。沒有 dryRun，建議在檔案副本上執行，並先檢查視圖中舊路徑附近是否有手動放置的尺寸標註。【失敗與診斷】若所有房間都失敗，整組 TransactionGroup 會回復（RolledBack: true，模型完全不變，不重建明細表）；部分成功則保留成功的房間。【診斷模式永不修改模型】interiorCheck=&quot;off&quot; 或 createBarriers=false 時照常計算並回報距離與 Diagnostics，但一律回復整組 TransactionGroup（RolledBack: true）：不留下路徑、標籤、尺寸、房間參數或明細表變更；每房間 IsCompliant 改為「診斷模式（非有效檢核）」，僅保留實測距離；已不存在的元素 ID（PathOfTravelId、TagId、ScheduleId 等）回傳 null。每個失敗房間回傳 ErrorCode（ROOM_NOT_FOUND / ROOM_NOT_ENCLOSED / NO_FLOOR_PLAN / NO_START_POINTS / CREATE_MAPPED_EXCEPTION / CREATE_MAPPED_NULL / CREATE_MAPPED_EMPTY / ALL_PATHS_INVALID / ALL_REJECTED_INTERIOR）、Error 文字，與該房間的 Diagnostics（StartPoints、CreateMapped、InteriorCheck）；頂層 Diagnostics 含 View（視圖、階段、裁剪、樣板、樓層、選視圖分支）、ExitTargets（出口目標點產生分支與所在房間）、Barriers（臨時阻斷牆統計與 Wall.Create 失敗訊息）、PrepTransactionStatus。失敗時先讀 ErrorCode 與 Diagnostics 再決定下一步，不要盲目重試。室內房間查詢一律使用檢核平面視圖的階段（VIEW_PHASE；無則專案最後階段）；房間必須存在於該階段。回傳的 CandidateExits[].CoveredVertices 指「至少有一條通過全程室內檢核的路徑可到達該出口的內縮起點數」（PathOfTravel.CreateMapped 對每個起點×每個出口各算一條路徑，並非只連最近出口），TotalVertices 為內縮後起點總數。CandidateExits[] 對每個要求的出口門各有一筆；沒有任何通過室內檢核之路徑的出口以 Usable: false、CoveredVertices: 0、無距離列出，Reason 由該出口的狀態計數組成（例如 NoPathOfTravel × N、全程室內檢核剔除 × M）。【出口門前置驗證】在任何 Transaction 之前驗證每扇出口門：元素必須存在（EXIT_DOOR_NOT_FOUND）、必須是門（EXIT_DOOR_NOT_A_DOOR）、所在樓層必須等於檢核視圖樓層（EXIT_DOOR_WRONG_LEVEL）；違反時整個呼叫失敗，錯誤訊息開頭帶 [錯誤碼]，模型未被修改；樓層無法判定的門不拒絕，改於 Diagnostics.ExitDoorChecks 警告。【單位】每個回報的距離保留公尺欄位（…Meters）並新增專案單位顯示字串（ActualDistanceDisplay、MaxAllowedDisplay、SegmentLengthsDisplay、CandidateExits[].FarthestDistanceDisplay、頂層 MaxAllowedDisplay），頂層 ProjectLengthUnit 與 UnitsNote 說明明細表使用專案長度單位。【明細表只列有結果的房間】明細表以篩選器（結果欄位 Egress_Is_Compliant：HasValue 加 NotEqual 空字串，回傳於 ScheduleFilter）只列出有檢核結果的房間；先前執行遺留、不在本次 roomIds 內的結果會讓明細表混合不同次執行，這些房間列於 RoomsWithPreviousResults；clearPreviousResults=true 時，執行前先清除不在本次 roomIds 內房間的四個結果參數並移除本工具為這些房間標記的舊路徑與標籤（所有視圖；ClearedPreviousResults 列出；數值參數若定義不支援清除則退回寫 0 並計於 ClearedNumericParamsZeroFallbackCount）。maxAllowedMeters 須由使用者確認，不可自行假設；伺服器會拒絕缺少 maxAllowedMeters 的呼叫，且從不依距離推斷法規條款（occupancyCategory 未填時回傳「未指定（須由使用者確認）」）。</div>
       </div>
     </div>
     <div class="tool-card" id="check_floor_effective_openings" data-tool="check_floor_effective_openings" data-search-item data-effect="write" data-search-in="E">
@@ -1678,7 +1678,7 @@
         <div class="tool-module">egress-audit-tools</div>
       </div>
       <div>
-        <div class="tool-desc">【未經實機驗證】建立或更新 Revit 專案中的「避難步行距離檢討表」明細表（預設僅存於 Revit 明細表清單、不直接排版到檢討樓層的圖紙上），並於指定圖紙放置法規檢討綜整說明文字（TextNote）。此工具會修改模型（Transaction）且具破壞性，會刪除：目標圖紙上所有內文含「避難步行距離」或「建築技術規則第93條」的既有 TextNote（包含使用者自己寫的備註），以及同名明細表（一律刪除並重建，其在所有圖紙上的既有放置一併消失，無論 placeScheduleOnSheet 為何；placeScheduleOnSheet 為 true 時僅在目標圖紙重新放置一份）。沒有 dryRun，建議在檔案副本上執行。</div>
+        <div class="tool-desc">【狀態】路徑計算已於 Revit 2025 以單一範例模型實機驗證；法規條文正確性未驗證。建立或更新 Revit 專案中的「避難步行距離檢討表」明細表（預設僅存於 Revit 明細表清單、不直接排版到檢討樓層的圖紙上），並於指定圖紙放置法規檢討綜整說明文字（TextNote）。此工具會修改模型（Transaction）且具破壞性，會刪除：目標圖紙上所有內文含「避難步行距離」或「建築技術規則第93條」的既有 TextNote（包含使用者自己寫的備註），以及同名明細表（一律刪除並重建，其在所有圖紙上的既有放置一併消失，無論 placeScheduleOnSheet 為何；placeScheduleOnSheet 為 true 時僅在目標圖紙重新放置一份）。重建的明細表只列出有檢核結果的房間（篩選器回傳於 ScheduleFilter）。回應會回報刪除了什麼：DeletedTextNoteCount 與 DeletedTextNoteIds（被刪的 TextNote 數量與 ID）、RemovedSchedulePlacementCount 與 RemovedSchedulePlacements（隨舊明細表消失的圖紙放置，含圖號）、ScheduleDeletedAndRecreated 與 OldScheduleId → NewScheduleId。沒有 dryRun，建議在檔案副本上執行。</div>
       </div>
     </div>
     <div class="tool-card" id="get_stair_actual_width" data-tool="get_stair_actual_width" data-search-item data-effect="readonly" data-search-in="E">
@@ -1972,7 +1972,7 @@
         <div class="tool-module">camera-manager-tools</div>
       </div>
       <div>
-        <div class="tool-desc">列出專案中所有透視相機，逐台回報相機管理面板看到的同一份資料：所在樓層（室內＝眼睛所在房間的樓層、室外＝眼睛正下方的建築樓層，附判定來源）、離樓板高度（cm 與 mm）、水平角（0°=+Y 順時針）、俯仰角、視野角（左／右／下／上邊界與水平／垂直總角）、遠裁剪、室內／室外與眼睛所在房間、相機放置時記錄的平面、③ 位置圖底圖挑選器會選哪張平面與步驟、已連結的 Key Plan 平面／剖面／等角視圖 id（KeyPlan.PlanLevelMismatch＝平面的樓層與相機目前樓層不符，重跑一鍵 4 視圖會重建）、剖面方向與剖面位置設定、這台相機是否啟用「剖面轉 90°」（SectionOrientation.Rotate90）、剖面是否被手動移過。唯讀。觸發條件：相機清單、相機管理、Key Plan、人視高檢查、camera list。</div>
+        <div class="tool-desc">列出專案中所有透視相機，逐台回報相機管理面板看到的同一份資料：所在樓層（室內＝眼睛所在房間的樓層、室外＝眼睛正下方的建築樓層，附判定來源）、離樓板高度（cm 與 mm）、水平角（0°=+Y 順時針）、俯仰角、視野角（左／右／下／上邊界與水平／垂直總角）、遠裁剪、室內／室外與眼睛所在房間、相機放置時記錄的平面、③ 位置圖底圖挑選器會選哪張平面與步驟、已連結的 Key Plan 平面／剖面／等角視圖 id（KeyPlan.PlanLevelMismatch＝平面的樓層與相機目前樓層不符，重跑一鍵 4 視圖會重建）、剖面方向與剖面位置設定、這台相機是否啟用「剖面轉 90°」（SectionOrientation.Rotate90）、剖面是否被手動移過。唯讀。回應很大（約 2 KB／台）：可用 summaryOnly:true 只回每台的 Id、Name、Level、HeightAboveLevelCm、YawDeg、PitchDeg，或用 limit／offset 分頁（回 TotalCount、ReturnedCount、Truncated、NextOffset）；三者全省略時輸出與舊版完全相同。觸發條件：相機清單、相機管理、Key Plan、人視高檢查、camera list。</div>
       </div>
     </div>
     <div class="tool-card" id="move_viewport_titles" data-tool="move_viewport_titles" data-search-item data-effect="write" data-search-in="F">
@@ -2216,7 +2216,7 @@
         <div class="tool-module">stair-annotation-tools</div>
       </div>
       <div>
-        <div class="tool-desc">用指定的參考字串（get_element_faces_in_view 或 get_view_dimension_references 給的 stable）在視圖裡建線性尺寸標註，可一次建多個。標註線用視圖座標兩點（u1,v1）→（u2,v2）決定方向與位置；可指定標註類型、每段文字位置。每個標註各自成敗，整批是一個復原步驟；標註建立後若調整文字位置失敗，該項仍回報 success:true 與 id，並在 textWarnings 說明失敗原因。textPositions 每個非 null 項目必須同時有 u 與 v，否則該項在建立前就失敗。回傳每個標註的 id、量到的數值（mm）與 visibleInView（建完後在這張視圖上看不看得到；false 通常是參考了 Level，要刪掉改用實體面重建）——建完要核對數值合不合理。</div>
+        <div class="tool-desc">用指定的參考字串（get_element_faces_in_view 或 get_view_dimension_references 給的 stable）在視圖裡建線性尺寸標註，可一次建多個。標註線可用舊式兩點（u1,v1）→（u2,v2），或 origin＋direction、through、positionAxis＋positionMm；可指定標註類型、每段文字位置。每個標註各自成敗，整批是一個復原步驟；標註建立後若調整文字位置失敗，該項仍回報 success:true 與 id，並在 textWarnings 說明失敗原因。textPositions 每個非 null 項目必須同時有 u 與 v，否則該項在建立前就失敗。標註線必須垂直於被標註的參考面——方向由參考推得，呼叫端只需給位置（positionAxis＋positionMm，或 through 單點）；要移動標註線只改 positionMm，沿線方向的座標沒有意義。回傳每個標註的 id、量到的數值（mm）、requestedLine（實際採用的線）、datumReferenceSource（基準參考實際成功的取得方式：elementReference／levelPlane／stable／gridCurve／viewSpecificCurve，無基準為 null；Grid／Level 依序嘗試：元件參考→還原字串→曲線參考，Level 的平面參考排在還原字串前）、requestedReferenceCount／createdReferenceCount（要求與標註實際帶的參考數；少於要求時 success 仍為 true，但 textWarnings 第一項為「參考遺失」並列出缺的 references 索引）、visibleInView（建完後在這張視圖上看不看得到——不在視圖篩選結果內，或標註線落在視圖裁剪範圍之外都為 false，並附 textWarnings 說明；參考 Level 常見前者）、createdLine（實際建出的線，與 get_view_dimension_references 的 line 同一形狀；讀不到時為原因字串）與 lineOffsetMm（建出的線與要求的線的垂直距離，&gt; 1 mm 會有警告；無法計算時為原因字串）——建完要核對數值與位置合不合理。references 無法解析時錯誤訊息會指出是第幾個（references[i]）及原因；Revit 拒絕整組參考時（例如 Invalid number of references）會附上逐項診斷（元件 id、類別、是否連結、是否 Grid／Level），並對 Grid／Level 依序嘗試各種取得方式（見 datumReferenceSource），錯誤訊息並附推得的量測方向。</div>
       </div>
     </div>
     <div class="tool-card" id="create_legends" data-tool="create_legends" data-search-item data-effect="write" data-search-in="G">
@@ -2326,7 +2326,7 @@
         <div class="tool-module">stair-annotation-tools</div>
       </div>
       <div>
-        <div class="tool-desc">列出一個元件（主模型或連結模型，例如梯跑、平台、樓板、牆、柱）在某張剖面／立面裡看起來是一條線的平面：axis（U＝法向沿視圖左右、在圖上是直立線；V＝法向沿上下、在圖上是水平線）、位置 pos（mm）、範圍 extent、參考字串 stable（可直接給 create_dimensions_from_references）。回應含 diagnostics（找到幾個實體、檢查幾個面、各因什麼被略過：非平面／方向不對／不在裁剪範圍／沒有參考），0 個面時可據此判斷原因；梯跑／平台 0 個面時另有 hint 指向所屬樓梯元件（梯跑單獨取不到面，請改查所屬樓梯 stairsId）。元件是 Level／Grid 時回傳它本身的參考——但實測參考 Level 的尺寸標註在剖面上不會顯示，剖面要量樓層高度時改用該高程上看得見的實體面（梁頂、牆頂、樓板面）。只讀。</div>
+        <div class="tool-desc">列出一個元件（主模型或連結模型，例如梯跑、平台、樓板、牆、柱）在某張剖面／立面裡看起來是一條線的平面：axis（U＝法向沿視圖左右、在圖上是直立線；V＝法向沿上下、在圖上是水平線）、位置 pos（mm）、範圍 extent、參考字串 stable（可直接給 create_dimensions_from_references）。回應含 diagnostics（找到幾個實體、檢查幾個面、各因什麼被略過：非平面／方向不對／不在裁剪範圍／沒有參考），0 個面時可據此判斷原因；梯跑／平台 0 個面時另有 hint 指向所屬樓梯元件（梯跑單獨取不到面，請改查所屬樓梯 stairsId）。回應大小控制（行為變更：舊版一次回全部面，單座樓梯可達 55–84 KB，現預設只回前 50 個面）：limit（預設 50，0＝不限，負數報錯）、offset（預設 0）、summaryOnly（true＝只回各 axis 的面數 countsByAxis 與 diagnostics，不含逐面內容）；一律回 faceCount（真實總數）、returnedCount、truncated，被截斷時有 nextOffset。元件是 Level／Grid 時回傳 datum：stable ＝元件本身的參考（new Reference(元件)，**給 create_dimensions_from_references 用這個**），另附 curveStable（Grid 曲線的參考）／planeStable（Level 平面的參考）供備援——但實測參考 Level 的尺寸標註在剖面上不會顯示，剖面要量樓層高度時改用該高程上看得見的實體面（梁頂、牆頂、樓板面）。只讀。</div>
       </div>
     </div>
     <div class="tool-card" id="get_linked_stairs" data-tool="get_linked_stairs" data-search-item data-effect="readonly" data-search-in="G">
@@ -2346,7 +2346,7 @@
         <div class="tool-module">stair-annotation-tools</div>
       </div>
       <div>
-        <div class="tool-desc">讀出一張視圖裡每個尺寸標註量的是哪些參考：連結模型或主模型的哪個元件（類別、名稱、所屬樓梯、樓層）、哪個面或邊、在視圖座標的位置（u/v mm），以及參考字串 stable、標註類型、標註線位置、各段數值與文字位置。也列出視圖裡的踏板／豎板編號（掛在哪個梯跑、參考位置 Left/Center/Right…、顯示規則、參數如起始編號）。只讀。用途：要把一張圖的標註照樣做到另一張圖之前，先看原本標了什麼。回應可能很大（每個標註帶完整參考幾何，93 個標註約 28 萬字元），所以預設分頁：limit 預設 20（0＝不限、負數報錯）、offset 預設 0；一律回 dimensionCount（視圖內標註總數）、returnedCount、offset、truncated，被截斷時回 nextOffset，照著繼續翻頁。建議先用 summaryOnly:true 看全貌（每個標註只回 id、類型、段數、總值、參考到的元件 id／類別，不含幾何），再用 dimensionIds 取需要的完整內容。</div>
+        <div class="tool-desc">讀出一張視圖裡每個尺寸標註量的是哪些參考：連結模型或主模型的哪個元件（類別、名稱、所屬樓梯、樓層）、哪個面或邊、在視圖座標的位置（u/v mm），以及參考字串 stable、標註類型、標註線位置、各段數值與文字位置。也列出視圖裡的踏板／豎板編號（掛在哪個梯跑、參考位置 Left/Center/Right…、顯示規則、參數如起始編號）。只讀。用途：要把一張圖的標註照樣做到另一張圖之前，先看原本標了什麼。回應可能很大（每個標註帶完整參考幾何，93 個標註約 28 萬字元），所以預設分頁：limit 預設 20（0＝不限、負數報錯）、offset 預設 0；一律回 dimensionCount（視圖內標註總數）、returnedCount、offset、truncated，被截斷時回 nextOffset，照著繼續翻頁。建議先用 summaryOnly:true 看全貌（每個標註只回 id、類型、段數、總值、參考到的元件 id／類別，不含幾何），再用 dimensionIds 取需要的完整內容。每個線性標註（完整與 summaryOnly 模式）都回 line：{origin:{u,v}, direction:{u,v,w,du,dv}（du/dv＝視圖平面單位向量）, orientation:&quot;alongU&quot;|&quot;alongV&quot;|&quot;oblique&quot;, positionAxis:&quot;v&quot;|&quot;u&quot;|null, positionMm}。沿 U 的線 positionAxis 為 v、positionMm 即線的 v（唯一有意義的座標），沿 V 的線反之；斜向線兩者為 null，請用 origin＋direction。要移動標註線只改 positionMm，沿線方向的座標沒有意義（origin 在線上的位置是任意的）。</div>
       </div>
     </div>
     <div class="tool-card" id="import_excel_to_drafting_views" data-tool="import_excel_to_drafting_views" data-search-item data-effect="destructive" data-search-in="G">
